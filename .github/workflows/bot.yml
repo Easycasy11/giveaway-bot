@@ -1,0 +1,49 @@
+name: giveaway-bot
+
+# Long-poll worker. Runs ~5h20m per job; cron every 4h so the next job is queued
+# before this one ends (near-continuous coverage without a paid host).
+on:
+  schedule:
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: giveaway-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Code (public repo)
+        uses: actions/checkout@v4
+        with:
+          path: code
+
+      - name: State (private repo)
+        uses: actions/checkout@v4
+        with:
+          repository: Easycasy11/giveaway-state
+          token: ${{ secrets.STATE_PAT }}
+          path: state
+
+      - name: Git identity for state commits
+        working-directory: state
+        run: |
+          git config user.name "giveaway-bot"
+          git config user.email "giveaway-bot@users.noreply.github.com"
+
+      - name: Run
+        working-directory: state
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          STATE_PATH: ${{ github.workspace }}/state/state.json
+          GIT_PUSH: "1"
+          MAX_MINUTES: "320"
+          PLATFORM_CHANNEL: "@Easycash26"
+          PLATFORM_CHANNEL_TITLE: "Easy Cash"
+        run: python3 "${{ github.workspace }}/code/bot.py"
